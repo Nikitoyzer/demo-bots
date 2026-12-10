@@ -1,0 +1,27 @@
+services:
+  # Обидва Telegram-боти на одному безкоштовному сервері
+  - type: web
+    name: demo-bots
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: BOOKING_BOT_TOKEN
+        sync: false
+      - key: CATALOG_BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+
+  # Лендинг: статичний сайт, не засинає
+  - type: web
+    name: barber-demo
+    runtime: static
+    buildCommand: echo ok
+    staticPublishPath: ./landing
