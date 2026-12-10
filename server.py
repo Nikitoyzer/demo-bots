@@ -9,6 +9,7 @@
   PORT               — порт (Render задає сам)
 """
 import asyncio
+import hashlib
 import logging
 import os
 
@@ -26,7 +27,8 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("server")
 
 BASE_URL = (os.getenv("BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
-SECRET = os.getenv("WEBHOOK_SECRET", "change-me")
+# Telegram дозволяє в секреті лише A-Z, a-z, 0-9, _ і -, тому перетворюємо будь-який рядок на hex
+SECRET = hashlib.sha256(os.getenv("WEBHOOK_SECRET", "change-me").encode()).hexdigest()
 PORT = int(os.getenv("PORT", "8080"))
 KEEPALIVE_MINUTES = 10
 
@@ -75,10 +77,14 @@ def build_app() -> web.Application:
         if not BASE_URL:
             log.error("Немає BASE_URL / RENDER_EXTERNAL_URL — вебхуки не встановлено")
         for path, bot in active:
-            if BASE_URL:
-                await bot.set_webhook(f"{BASE_URL}/tg/{path}", secret_token=SECRET, drop_pending_updates=False)
-            me = await bot.get_me()
-            log.info("Бот @%s працює на /tg/%s", me.username, path)
+            try:
+                if BASE_URL:
+                    await bot.set_webhook(f"{BASE_URL}/tg/{path}", secret_token=SECRET, drop_pending_updates=False)
+                me = await bot.get_me()
+                log.info("Бот @%s працює на /tg/%s", me.username, path)
+            except Exception as e:
+                # Один зламаний бот (напр. неправильний токен) не повинен валити весь сервер
+                log.error("Бот '%s' не запустився: %s", path, e)
         app["keepalive"] = asyncio.create_task(keepalive(app))
 
     async def on_cleanup(app: web.Application):
